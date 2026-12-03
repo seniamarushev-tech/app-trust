@@ -59,7 +59,7 @@ const server=http.createServer(async(req,res)=>{
   const reply=(status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data));};
   try{
     const path=new URL(req.url,'http://localhost').pathname;
-    if(req.method==='GET'&&path==='/health')return reply(200,{ok:true});
+    if(req.method==='GET'&&path==='/health')return reply(200,{ok:true,release:process.env.RENDER_GIT_COMMIT});
     if(path==='/cards/api'&&req.headers.origin===frontendOrigin){
       res.setHeader('Access-Control-Allow-Origin',frontendOrigin);
       res.setHeader('Vary','Origin');
@@ -121,7 +121,9 @@ const server=http.createServer(async(req,res)=>{
       if(input.op==='accept'){
         if(!fresh(i.from.id,now)||active(next,i.from.id)||active(next,user.id))return reply(409,{error:'Игрок сейчас недоступен'});
         const id=randomUUID();
-        next.matches[id]={id,rev:0,players:[i.from,user],state:start(i.game)};
+        const gameState=start(i.game,next.lastDurakTrumpSuit);
+        if(i.game==='durak')next.lastDurakTrumpSuit=Math.floor(gameState.trump/13);
+        next.matches[id]={id,rev:0,players:[i.from,user],state:gameState};
         for(const [key,item] of Object.entries(next.invites))
           if([i.from.id,user.id].some(p=>[item.from.id,item.to.id].includes(p)))delete next.invites[key];
       }

@@ -9,8 +9,13 @@ export function deck(min=2) {
   return cards;
 }
 const rank=c=>c%13+2, suit=c=>Math.floor(c/13);
-export function start(game) {
+export function start(game, previousTrumpSuit) {
   const pile=deck(game==='durak'?6:2);
+  if(game==='durak'&&suit(pile[0])===previousTrumpSuit){
+    const candidates=pile.map((card,index)=>({card,index})).filter(({card})=>suit(card)!==previousTrumpSuit);
+    const {index}=candidates[randomInt(candidates.length)];
+    [pile[0],pile[index]]=[pile[index],pile[0]];
+  }
   const hands=[[],[]];
   const size=game==='war'?26:game==='poker'?5:6;
   for(let i=0;i<size;i++) for(const hand of hands) hand.push(pile.pop());
@@ -18,7 +23,8 @@ export function start(game) {
   let attacker=0;
   if(trump!==null) {
     const low=hand=>Math.min(15,...hand.filter(c=>suit(c)===suit(trump)).map(rank));
-    attacker=+(low(hands[1])<low(hands[0]));
+    const [left,right]=hands.map(low);
+    attacker=left===right?randomInt(2):+(right<left);
   }
   return {game,pile,hands,trump,attacker,table:[],discard:[],winner:null,done:false,
     limit:Math.min(6,hands[1-attacker].length),ready:[false,false],capture:[]};
