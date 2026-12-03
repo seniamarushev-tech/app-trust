@@ -7,6 +7,12 @@
   <link rel="stylesheet" href="styles.css">
   <!-- TON Connect SDK -->
   <script src="https://unpkg.com/@tonconnect/ui@latest/dist/tonconnect-ui.min.js"></script>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    .trust-cards-link { margin: 16px 0; }
+    .trust-cards-link a { display: inline-block; padding: 10px 16px; border: 1px solid #00f5ff; border-radius: 6px; color: #00f5ff; text-decoration: none; }
+    .trust-cards-link a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  </style>
 </head>
 <body>
 
@@ -19,6 +25,8 @@
 
   <button id="connectWalletBtn">🔌 Connect TON Wallet</button>
   <p id="walletStatus">Wallet not connected</p>
+
+  <nav class="trust-cards-link" aria-label="Игры"><a href="./cards/">♠ Карты</a></nav>
 
   <hr>
 
@@ -154,5 +162,14 @@ function save(){
 render();
 </script>
 
+<script>
+document.querySelector('.trust-cards-link a').addEventListener('click', () => {
+  const initData = window.Telegram?.WebApp?.initData;
+  try {
+    if (initData) sessionStorage.setItem('trust-cards-init', initData);
+    else sessionStorage.removeItem('trust-cards-init');
+  } catch {}
+});
+</script>
 </body>
 </html>

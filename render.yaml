@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: trust-music-cards
+    runtime: node
+    plan: free
+    buildCommand: node --check cards/server.mjs
+    startCommand: node cards/server.mjs
+    healthCheckPath: /health
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
