@@ -6,13 +6,13 @@ const inTelegram=Boolean(initData);
 tg?.ready();
 tg?.expand();
 tg?.disableVerticalSwipes?.();
-const modes={durak:'Дурак',poker:'Покер',solitaire:'Косынка',war:'Пьяница'};
+const modes={durak:'Дурак',poker:'Покер',solitaire:'Косынка',war:'Пьяница',casino:'Казино'};
 const root=document.querySelector('#content');
 const notice=document.querySelector('#notice');
 let game='durak', state, guest=sessionStorage.getItem('trust-cards-guest');
 let selected=new Set(), locked=false, closed=null, solitaire, source;
 let pollController, pollTimer, movingCard=null, defenseCard=null, renderedMove=null;
-let lobbyError='';
+let lobbyError='', slot;
 const rank=c=>c%13;
 const suit=c=>Math.floor(c/13);
 const cardName=c=>['2','3','4','5','6','7','8','9','10','В','Д','К','Т'][rank(c)]+['♠','♥','♣','♦'][suit(c)];
@@ -136,14 +136,14 @@ async function request(op,options={}){
       if(state.match&&!state.match.done&&state.match.id!==previous){
         game=state.match.game;selected.clear();closed=null;
       }
-      if(changed&&game!=='solitaire')render();
+      if(changed&&game!=='solitaire'&&game!=='casino')render();
     }
     if(op!=='state'||wasOffline)notice.textContent='';
   }catch(e){
     if(e.name!=='AbortError'){
       delay=1500;
       if(polling){
-        if(lobbyError!==e.message){lobbyError=e.message;if(game!=='solitaire')render();}
+        if(lobbyError!==e.message){lobbyError=e.message;if(game!=='solitaire'&&game!=='casino')render();}
       }else notice.textContent=e.message;
     }
   }finally{
@@ -158,15 +158,92 @@ function send(m,action,options={}){
 function render(){
   const tabs=document.querySelector('#modes');
   tabs.replaceChildren(...Object.entries(modes).map(([id,name])=>{
-    const item=button(name,()=>{game=id;notice.textContent='';render();});
+    const item=button(name,()=>{
+      if(game===id)return;
+      if(id==='casino')slot={balance:1000,reels:[0,1,2],busy:false,result:''};
+      game=id;notice.textContent='';render();
+    });
     item.setAttribute('aria-pressed',String(game===id));
     return item;
   }));
   root.replaceChildren();
   if(game==='solitaire'){renderSolo();return;}
+  if(game==='casino'){renderCasino();return;}
   const m=state?.match;
   if(m&&m.game===game&&(!m.done||closed!==m.id)){renderMatch(m);return;}
   renderLobby();
+}
+const spinCost=25;
+const slotSymbols=[
+  ['♠','пика',200],['♥','сердце',200],['♦','бубна',200],
+  ['♣','трефа',200],['BAR','бар',300],['7','семёрка',500]
+];
+const dollars=n=>'$'+n.toLocaleString('ru-RU');
+function slotPayout([a,b,c]){
+  if(a===b&&b===c)return slotSymbols[a][2];
+  return a===b||a===c||b===c?35:0;
+}
+function randomReel(){
+  const value=new Uint8Array(1);
+  do{crypto.getRandomValues(value);}while(value[0]>=252);
+  return value[0]%slotSymbols.length;
+}
+function renderCasino(){
+  const machine=el('section','','slot-machine');
+  root.append(machine);
+  const title=el('h2','Однорукий бандит');
+  const account=el('div','','slot-account');
+  const amount=el('strong',dollars(slot.balance));
+  amount.setAttribute('aria-live','polite');
+  account.append(el('span','Демо-баланс'),amount);
+  const reels=el('div','','slot-reels');
+  reels.setAttribute('aria-label','Барабаны');
+  const reelNodes=slot.reels.map((_,i)=>{
+    const reel=el('div','','slot-reel');
+    reel.style.setProperty('--reel-delay',i*75+'ms');
+    reels.append(reel);
+    return reel;
+  });
+  function showReels(){
+    slot.reels.forEach((value,i)=>{
+      const [glyph,label]=slotSymbols[value];
+      reelNodes[i].textContent=glyph;
+      reelNodes[i].setAttribute('aria-label',label);
+      reelNodes[i].classList.toggle('slot-red',[1,2,5].includes(value));
+    });
+  }
+  showReels();
+  const result=el('p',slot.result||' ','slot-result');
+  result.setAttribute('role','status');
+  const spin=button(slot.balance<spinCost?'Баланс закончился':'Крутить · '+dollars(spinCost),()=>{
+    const round=slot;
+    if(round.busy||round.balance<spinCost)return;
+    round.busy=true;
+    round.balance-=spinCost;
+    amount.textContent=dollars(round.balance);
+    spin.disabled=true;
+    result.textContent='Барабаны крутятся…';
+    reels.classList.add('spinning');
+    const next=Array.from({length:3},randomReel);
+    const payout=slotPayout(next);
+    setTimeout(()=>{
+      if(slot!==round||game!=='casino')return;
+      round.reels=next;
+      round.balance+=payout;
+      round.result=payout?'Выплата '+dollars(payout):
+        round.balance<spinCost?'Для нового демо-баланса зайдите во вкладку снова.':'Попробуйте ещё раз.';
+      round.busy=false;
+      reels.classList.remove('spinning');
+      showReels();
+      amount.textContent=dollars(round.balance);
+      result.textContent=round.result;
+      spin.disabled=round.balance<spinCost;
+      if(spin.disabled)spin.textContent='Баланс закончился';
+    },matchMedia('(prefers-reduced-motion: reduce)').matches?0:500);
+  },'spin-button',slot.busy||slot.balance<spinCost);
+  const paytable=el('details','','slot-paytable');
+  paytable.append(el('summary','Выплаты'),el('p','Пара — $35. Три масти одного вида — $200. Три BAR — $300. Три семёрки — $500.'));
+  machine.append(title,account,reels,spin,result,paytable,el('p','Виртуальные доллары для игры. При новом входе во вкладку баланс снова $1 000.','slot-note'));
 }
 function renderLobby(){
   const panel=el('div','','panel');
