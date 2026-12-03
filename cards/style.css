@@ -85,3 +85,24 @@ nav{gap:6px}nav button{background:#2c1b1e;color:#ffe9be;border-color:#ffe9be5e}n
 .spinning .slot-reel{animation:roll .15s ease-in-out var(--reel-delay) 2}
 @keyframes roll{50%{transform:translateY(-13%);filter:blur(2px)}}
 @media(prefers-reduced-motion:reduce){.spinning .slot-reel{animation:none}}
+.slot-machine{position:relative;background:radial-gradient(ellipse at 50% 0%,#4a2725,#201719 78%);border:2px solid #d5ab69;box-shadow:inset 0 0 0 4px #392519,0 12px 30px #340b0b64}
+.slot-machine::before{content:'';position:absolute;inset:5px 12px auto;height:4px;background:radial-gradient(circle,#ffe1a3 1px,transparent 2.5px) left center/15px 4px repeat-x;pointer-events:none}
+.slot-reels{border:3px solid #bb8b4e;box-shadow:0 0 0 1px #ffdea2,inset 0 0 20px #000}
+.sound-button{margin:0 0 12px;padding:4px 11px;min-height:34px;font-size:.82rem;background:#23191b;color:#f9e3b1;border-color:#b9915b}
+.festive-table{background:radial-gradient(ellipse at 50% 12%,#215946,#102c26 75%)}
+.roulette-scene,.dice-scene{position:relative;display:grid;place-items:center;min-height:142px}
+.roulette-scene::before{content:'';position:absolute;top:-2px;z-index:1;border:8px solid transparent;border-top:15px solid #ffdc8c}
+.roulette-wheel{width:clamp(136px,42vw,220px);aspect-ratio:1;border:7px ridge #d1a260;border-radius:50%;box-shadow:0 4px 12px #000a,inset 0 0 0 10px #6b3f2a;transition:transform .85s cubic-bezier(.12,.7,.1,1);display:grid;place-items:center}
+.roulette-wheel::after{content:'';width:63%;aspect-ratio:1;border:5px double #cda163;border-radius:50%;background:radial-gradient(circle,#d8b073 0 7%,#482117 9% 44%,#6b3f2a 66%,#442619 72%)}
+.dice-pair{display:flex;justify-content:center;gap:14px}
+.die{font:normal clamp(75px,23vw,120px)/1 Georgia,serif;color:#fff4dc;text-shadow:0 5px 10px #000b}
+.table-readout{font-weight:750;color:#ffe7b0;min-height:1.55em;margin:8px 0}
+.table-readout[data-color=red]{color:#ffb5a2}.table-readout[data-color=zero]{color:#b4f7cb}
+.felt-bets{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.bet-choice{background:#24221c;color:#ffe7b0;border-color:#c49c64;font-size:.88rem}
+.bet-choice.red{background:#972631;color:#ffe1bb}.bet-choice.zero{background:#126047}
+.bet-choice[aria-pressed=true]{outline:2px solid #ffda84;outline-offset:1px;color:#22191a;background:#ffe5af}
+.tumbling .die{animation:tumble .18s ease-in-out 2}
+.tumbling .die+ .die{animation-direction:reverse}
+@keyframes tumble{50%{transform:translateY(-13px) rotate(25deg);filter:blur(1px)}}
+@media(prefers-reduced-motion:reduce){.roulette-wheel{transition:none}.tumbling .die{animation:none}}
