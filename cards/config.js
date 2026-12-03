@@ -1,2 +1,1 @@
-// Set this to the HTTPS origin assigned to the cards service after deployment.
-export const cardsApiOrigin = '';
+export const cardsApiOrigin = 'https://trust-music-cards.onrender.com';
