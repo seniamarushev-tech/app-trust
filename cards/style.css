@@ -33,3 +33,24 @@ button.card:focus-visible{outline:2px solid #ffdc8c;outline-offset:3px}
 .card-arrival{animation:land .21s ease-out}
 @keyframes land{from{translate:0 55px;opacity:.5}to{translate:0 0;opacity:1}}
 @media(prefers-reduced-motion:reduce){.card{animation:none!important;transition:none!important}}
+.drag-ghost{position:fixed;z-index:1000;pointer-events:none;will-change:transform}
+.drag-ghost .card{position:absolute;width:100%;left:0;box-shadow:0 12px 20px #0008}
+.solo-felt{--board-height:clamp(235px,43svh,380px);--lane-gap:4px;--slot-width:clamp(34px,10vw,65px)}
+.solo-hint{min-block-size:2.6em}
+.solo-top{display:flex;align-items:center;gap:12px}
+.solo-waste,.solo-home{display:grid;place-items:center;width:var(--slot-width);aspect-ratio:169.075/244.640;border:1px dashed #cbbd9860;border-radius:6px}
+.solo-homes{display:flex;gap:8px;margin-top:8px}
+.solo-waste .card,.solo-home .card{width:100%;min-height:0}
+.solo-felt .piles{height:var(--board-height);gap:var(--lane-gap)}
+.solo-felt .pile{position:relative;min-width:0;border:1px solid transparent;border-radius:6px;--step:min(24px,calc((var(--board-height) - 102px) / var(--stack-count,1)))}
+.solo-felt .pile .card{position:absolute;left:50%;top:calc(var(--step) * var(--card-position,0));translate:-50% 0;margin:0;min-height:0}
+.solo-felt button.card:is(:hover,[aria-pressed=true],.lift){transform:none}
+.solo-felt .pile button.card:is(:hover,[aria-pressed=true],.lift){z-index:auto}
+.solo-felt button.card[aria-pressed=true]{outline:2px solid #ffdc8c;outline-offset:-2px}
+.solo-felt .solo-target{border-color:#e4c78588;background:#e4c78519}
+.solo-felt .solo-hover{border-color:#ffdc8c;background:#e4c7853d}
+.match-felt .table-area{height:clamp(175px,35vw,248px);overflow:auto}
+.match-felt .hand{flex-wrap:nowrap;justify-content:start;overflow-x:auto;min-block-size:127px}
+html{scrollbar-gutter:stable}
+.solo-felt,.match-felt{overflow-anchor:none}
+.solo-felt .pile button.card{touch-action:none}

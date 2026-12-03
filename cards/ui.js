@@ -5,6 +5,7 @@ const initData=tg?.initData||sessionStorage.getItem('trust-cards-init')||'';
 const inTelegram=Boolean(initData);
 tg?.ready();
 tg?.expand();
+tg?.disableVerticalSwipes?.();
 const modes={durak:'Дурак',poker:'Покер',solitaire:'Косынка',war:'Пьяница'};
 const root=document.querySelector('#content');
 const notice=document.querySelector('#notice');
@@ -43,7 +44,7 @@ function card(c,call,pressed=false){
   item.append(svg);
   return item;
 }
-function dragCard(item,onDrop){
+function dragCard(item,onDrop,{onHover,stack}={}){
   let drag, skipClick=false;
   item.addEventListener('pointerdown',e=>{
     if(!e.isPrimary||e.button!==0||locked)return;
@@ -55,16 +56,26 @@ function dragCard(item,onDrop){
   item.addEventListener('pointermove',e=>{
     if(!drag||e.pointerId!==drag.id)return;
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-    if(!drag.ghost&&Math.hypot(dx,dy)>7){
-      drag.ghost=item.cloneNode(true);
-      drag.ghost.className='card drag-ghost';
+    if(!drag.ghost&&Math.hypot(dx,dy)>5){
+      drag.ghost=el('div','','drag-ghost');
       drag.ghost.setAttribute('aria-hidden','true');
-      Object.assign(drag.ghost.style,{left:drag.rect.left+'px',top:drag.rect.top+'px',width:drag.rect.width+'px',height:drag.rect.height+'px'});
+      Object.assign(drag.ghost.style,{left:drag.rect.left+'px',top:drag.rect.top+'px',width:drag.rect.width+'px'});
+      const cards=stack?.()||[item];
+      for(const original of cards){
+        const copy=original.cloneNode(true);
+        copy.className='card';
+        copy.tabIndex=-1;
+        copy.style.top=(original.offsetTop-item.offsetTop)+'px';
+        drag.ghost.append(copy);
+      }
       document.body.append(drag.ghost);
       item.classList.add('drag-origin');
       root.classList.add('drag-active');
     }
-    if(drag.ghost)drag.ghost.style.transform='translate3d('+dx+'px,'+dy+'px,0) rotate(-5deg)';
+    if(drag.ghost){
+      drag.ghost.style.transform='translate3d('+dx+'px,'+dy+'px,0)';
+      onHover?.(document.elementFromPoint(e.clientX,e.clientY));
+    }
   });
   function finish(e,cancel){
     if(!drag||e.pointerId!==drag.id)return;
@@ -72,6 +83,7 @@ function dragCard(item,onDrop){
     drag=null;
     item.classList.remove('lift','drag-origin');
     root.classList.remove('drag-active');
+    onHover?.(null);
     if(!ghost)return;
     ghost.remove();
     skipClick=true;
@@ -187,7 +199,7 @@ function renderLobby(){
   if(state.match&&!state.match.done)panel.append(button('Вернуться к партии',()=>{game=state.match.game;render();}));
 }
 function renderMatch(m){
-  const panel=el('div','','felt'), table=el('div','','cards'), hand=el('div','','cards'), actions=el('div','','row actions');
+  const panel=el('div','','felt match-felt'), table=el('div','','cards'), hand=el('div','','cards'), actions=el('div','','row actions');
   root.append(panel);
   panel.append(el('h2',modes[m.game]+' · '+m.opponent),
     el('p',m.done?(m.winner===null?'Ничья':m.winner?'Вы выиграли':'Соперник выиграл'):'Карт у соперника: '+m.otherCount));
@@ -292,71 +304,124 @@ function deal(){
     Array.from({length:i+1},(_,j)=>({c:stock.pop(),up:j===i})))};
   source=null;
 }
-function soloMove(type,index){
-  if(!source)return;
+function soloCards(from){
   const s=solitaire;
-  const from=source.type==='waste'?s.waste:s.columns[source.column];
-  const cards=source.type==='waste'?[from.at(-1)]:from.slice(source.index).map(x=>x.c);
-  const c=cards[0];
+  if(from.type==='waste')return s.waste.slice(-1);
+  if(from.type==='home')return s.homes[from.index].slice(-1);
+  return s.columns[from.column].slice(from.index).map(x=>x.c);
+}
+function soloLegal(from,type,index){
+  if(!from)return false;
+  const cards=soloCards(from),c=cards[0];
+  if(c===undefined)return false;
   if(type==='home'){
-    const home=s.homes[index];
-    if(cards.length!==1||suit(c)!==index||(home.length?soloRank(c)!==soloRank(home.at(-1))+1:soloRank(c)!==0))return;
-    home.push(c);
-  }else{
-    if(source.type==='column'&&source.column===index)return;
-    const column=s.columns[index], target=column.at(-1);
-    if(target?(!target.up||red(c)===red(target.c)||soloRank(c)!==soloRank(target.c)-1):soloRank(c)!==12)return;
-    column.push(...cards.map(c=>({c,up:true})));
+    const top=solitaire.homes[index].at(-1);
+    return from.type!=='home'&&cards.length===1&&suit(c)===index&&soloRank(c)===(top===undefined?0:soloRank(top)+1);
   }
-  from.splice(from.length-cards.length);
-  if(source.type==='column'&&from.length)from.at(-1).up=true;
+  if(from.type==='column'&&from.column===index)return false;
+  const top=solitaire.columns[index].at(-1);
+  return top?top.up&&red(c)!==red(top.c)&&soloRank(c)===soloRank(top.c)-1:soloRank(c)===12;
+}
+function soloMove(type,index){
+  if(!soloLegal(source,type,index))return false;
+  const s=solitaire,cards=soloCards(source);
+  if(type==='home')s.homes[index].push(cards[0]);
+  else s.columns[index].push(...cards.map(c=>({c,up:true})));
+  if(source.type==='waste')s.waste.pop();
+  else if(source.type==='home')s.homes[source.index].pop();
+  else{
+    const column=s.columns[source.column];
+    column.splice(source.index);
+    if(column.length)column.at(-1).up=true;
+  }
   source=null;render();return true;
 }
 function renderSolo(){
   if(!solitaire)deal();
-  const s=solitaire, panel=el('div','','felt'), top=el('div','','row'), cols=el('div','','piles');
+  const s=solitaire, panel=el('div','','felt solo-felt'), top=el('div','','solo-top'),
+    cols=el('div','','piles'), homes=el('div','','solo-homes');
   root.append(panel);
-  panel.append(el('h2','Косынка'),el('p',s.homes.every(p=>p.length===13)?'Пасьянс сошёлся!':'Соберите четыре масти от туза до короля.'));
+  const hint=el('p',s.homes.every(p=>p.length===13)?'Пасьянс сошёлся!':
+    (source?'Коснитесь подсвеченного места.':'Коснитесь карты или перетащите её.'),'solo-hint');
+  hint.setAttribute('aria-live','polite');
+  panel.append(el('h2','Косынка'),hint);
+  function select(from){
+    source=source&&from.type===source.type&&from.column===source.column&&from.index===source.index?null:from;
+    render();
+  }
+  function tapTarget(type,index){
+    if(soloMove(type,index))return;
+    if(source)hint.textContent='Сюда эту карту положить нельзя.';
+  }
+  function bindDrag(item,from,stack){
+    let highlighted;
+    dragCard(item,target=>{
+      const landing=target?.closest('[data-solo]');
+      const previous=source;
+      if(!landing)return;
+      source=from;
+      if(!soloMove(landing.dataset.solo,Number(landing.dataset.index))){
+        source=previous;
+        hint.textContent='Сюда эту карту положить нельзя.';
+      }
+    },{
+      stack,
+      onHover(target){
+        const slot=target?.closest('[data-solo]');
+        const next=slot&&soloLegal(from,slot.dataset.solo,Number(slot.dataset.index))?slot:null;
+        if(next===highlighted)return;
+        highlighted?.classList.remove('solo-hover');
+        highlighted=next;
+        highlighted?.classList.add('solo-hover');
+      }
+    });
+  }
   top.append(button(s.stock.length?'Колода · '+s.stock.length:'Перевернуть',()=>{
     if(s.stock.length)s.waste.push(s.stock.pop());else s.stock=s.waste.splice(0).reverse();
     source=null;render();
   },'',!s.stock.length&&!s.waste.length));
-  function dropSolo(target,from){
-    const landing=target?.closest('[data-solo]');
-    if(!landing)return;
-    const previous=source;
-    source=from;
-    if(!soloMove(landing.dataset.solo,Number(landing.dataset.index)))source=previous;
-  }
+  const wasteSlot=el('div','','solo-waste');
   if(s.waste.length){
-    const waste=card(s.waste.at(-1),()=>{source=source?.type==='waste'?null:{type:'waste'};render();},source?.type==='waste');
-    dragCard(waste,target=>dropSolo(target,{type:'waste'}));
-    top.append(waste);
+    const from={type:'waste'}, waste=card(s.waste.at(-1),()=>select(from),source?.type==='waste');
+    bindDrag(waste,from);
+    wasteSlot.append(waste);
   }
-  const homes=el('div','','row');
+  top.append(wasteSlot);
   s.homes.forEach((home,i)=>{
-    const slot=home.length?card(home.at(-1),()=>soloMove('home',i)):
-      button(['♠','♥','♣','♦'][i],()=>soloMove('home',i),'card placeholder');
+    const from={type:'home',index:i};
+    const slot=el('div','','solo-home');
     slot.dataset.solo='home';slot.dataset.index=i;
-    homes.append(slot);
+    const picked=source?.type==='home'&&source.index===i;
+    const face=home.length?card(home.at(-1),()=>{
+      if(source&&!picked)tapTarget('home',i);else select(from);
+    },picked):button(['♠','♥','♣','♦'][i],()=>tapTarget('home',i),'card placeholder');
+    if(home.length)bindDrag(face,from);
+    if(soloLegal(source,'home',i))slot.classList.add('solo-target');
+    slot.append(face);homes.append(slot);
   });
   s.columns.forEach((column,i)=>{
     const pile=el('div','','pile');
     pile.dataset.solo='column';pile.dataset.index=i;
-    if(!column.length)pile.append(button('＋',()=>soloMove('column',i),'card placeholder'));
+    pile.style.setProperty('--stack-count',Math.max(1,column.length-1));
+    if(soloLegal(source,'column',i))pile.classList.add('solo-target');
+    if(!column.length)pile.append(button('＋',()=>tapTarget('column',i),'card placeholder'));
     column.forEach(({c,up},j)=>{
+      const from={type:'column',column:i,index:j};
+      const picked=source?.type==='column'&&source.column===i&&source.index===j;
       const item=up?card(c,()=>{
-        if(source&&(source.type==='waste'||source.column!==i)){soloMove('column',i);return;}
-        source=source?.column===i&&source.index===j?null:{type:'column',column:i,index:j};render();
-      },source?.column===i&&source.index===j):card(null);
-      if(up)dragCard(item,target=>dropSolo(target,{type:'column',column:i,index:j}));
+        if(source&&!(source.type==='column'&&source.column===i))tapTarget('column',i);
+        else select(from);
+      },picked):card(null);
+      item.style.setProperty('--card-position',j);
+      if(up)bindDrag(item,from,()=>Array.from(pile.children).slice(j));
       pile.append(item);
     });
+    pile.addEventListener('click',e=>{if(!e.target.closest('button'))tapTarget('column',i);});
     cols.append(pile);
   });
   const tools=el('div','','row actions');
-  tools.append(button('Новая раскладка',()=>{deal();render();}));
-  if(source)tools.append(button('Снять выбор',()=>{source=null;render();}));
+  tools.append(button('Новая раскладка',()=>{deal();render();}),
+    button('Снять выбор',()=>{source=null;render();},'',!source));
   panel.append(top,homes,cols,tools);
 }
 render();
