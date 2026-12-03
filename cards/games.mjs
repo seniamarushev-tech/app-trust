@@ -29,6 +29,7 @@ function settle(s,take){
   const cards=s.table.flatMap(([x,y])=>y===null?[x]:[x,y]);
   (take?s.hands[d]:s.discard).push(...cards);
   s.table=[];
+  s.taking=false;
   for(const p of [a,d]) while(s.hands[p].length<6&&s.pile.length) s.hands[p].push(s.pile.pop());
   if(!s.pile.length&&(s.hands[0].length===0||s.hands[1].length===0)){
     finish(s,s.hands[0].length===s.hands[1].length?null:+(s.hands[1].length===0));
@@ -36,21 +37,42 @@ function settle(s,take){
   if(!take)s.attacker=d;
   s.limit=Math.min(6,s.hands[1-s.attacker].length);
 }
-function durak(s,p,action,c){
-  const a=s.attacker, open=s.table.find(pair=>pair[1]===null);
-  if(action==='take'&&p!==a&&open){settle(s,true);return true;}
-  if(action==='pass'&&p===a&&s.table.length&&!open){settle(s,false);return true;}
-  if(action!=='play'||!s.hands[p].includes(c))return false;
-  if(p===a){
-    if(open||s.table.length>=s.limit||(s.table.length&&!s.table.flat().some(x=>x!==null&&rank(x)===rank(c))))return false;
-    s.table.push([c,null]);
-  }else{
-    if(!open)return false;
-    const x=open[0],trump=suit(s.trump);
-    if(!(suit(c)===suit(x)&&rank(c)>rank(x))&&!(suit(c)===trump&&suit(x)!==trump))return false;
-    open[1]=c;
+function beats(c,x,trump){
+  return suit(c)===suit(x)?rank(c)>rank(x):suit(c)===suit(trump);
+}
+function legalDurak(s,p,c){
+  if(s.done||!s.hands[p].includes(c))return [];
+  if(p===s.attacker){
+    if(s.table.length>=s.limit)return [];
+    return !s.table.length||s.table.flat().some(x=>x!==null&&rank(x)===rank(c))?[-1]:[];
+  }
+  if(s.taking)return [];
+  return s.table.flatMap(([x,y],i)=>y===null&&beats(c,x,s.trump)?[i]:[]);
+}
+function durak(s,p,action,c,target){
+  const attacking=p===s.attacker, open=s.table.some(pair=>pair[1]===null);
+  if(action==='take'&&!attacking&&open&&!s.taking){
+    s.taking=true;
+    if(s.table.length>=s.limit||!s.hands[s.attacker].some(x=>legalDurak(s,s.attacker,x).length))settle(s,true);
+    return true;
+  }
+  if(action==='pass'&&attacking&&s.table.length&&(s.taking||!open)){
+    settle(s,Boolean(s.taking));
+    return true;
+  }
+  if(action!=='play')return false;
+  const targets=legalDurak(s,p,c);
+  if(!targets.length)return false;
+  if(attacking)s.table.push([c,null]);
+  else{
+    const index=target??(targets.length===1?targets[0]:null);
+    if(!targets.includes(index))return false;
+    s.table[index][1]=c;
   }
   s.hands[p].splice(s.hands[p].indexOf(c),1);
+  if(s.taking&&(
+    s.table.length>=s.limit||!s.hands[s.attacker].some(x=>legalDurak(s,s.attacker,x).length)
+  ))settle(s,true);
   return true;
 }
 export function pokerScore(hand){
@@ -94,10 +116,10 @@ function war(s,p,action){
   }
   return true;
 }
-export function move(s,p,{action,card,cards}){
+export function move(s,p,{action,card,cards,target}){
   if(s.done)return false;
   if(action==='resign'){finish(s,1-p);return true;}
-  if(s.game==='durak')return durak(s,p,action,card);
+  if(s.game==='durak')return durak(s,p,action,card,target);
   if(s.game==='poker')return poker(s,p,action,cards);
   return war(s,p,action);
 }
@@ -105,5 +127,5 @@ export function view(s,p){
   return {game:s.game,hand:s.game==='war'?[]:s.hands[p],myCount:s.hands[p].length,
     otherCount:s.hands[1-p].length,otherHand:s.game==='poker'&&s.done?s.hands[1-p]:[],
     stock:s.pile.length,trump:s.trump,attacking:s.attacker===p,table:s.table,
-    ready:s.ready[p],done:s.done,winner:s.winner===null?null:s.winner===p};
+    ready:s.ready[p],taking:Boolean(s.taking),legal:s.game==='durak'?Object.fromEntries(s.hands[p].map(c=>[c,legalDurak(s,p,c)])):null,done:s.done,winner:s.winner===null?null:s.winner===p};
 }

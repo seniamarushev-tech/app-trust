@@ -9,7 +9,7 @@ if(!token&&!demo)throw new Error('Set BOT_TOKEN or enable CARDS_DEMO for local t
 const file=process.env.CARDS_STATE||'cards-state.json';
 let state={matches:{},invites:{}};
 try{state=JSON.parse(readFileSync(file,'utf8'));}catch(e){if(e.code!=='ENOENT')throw e;}
-const online=new Map(), guests=new Map();
+const online=new Map(), guests=new Map(), listeners=new Set();
 const modes=['durak','poker','war'];
 const frontendOrigin='https://seniamarushev-tech.github.io';
 function verify(raw){
@@ -33,6 +33,7 @@ function persist(next){
 const assets=new Map([
   ['/cards/',['index.html','text/html']],
   ['/cards/config.js',['config.js','text/javascript']],
+  ['/cards/classic-deck.svg',['classic-deck.svg','image/svg+xml']],
   ['/cards/ui.js',['ui.js','text/javascript']],['/cards/style.css',['style.css','text/css']]
 ]);
 const fresh=(id,now)=>online.has(id)&&now-online.get(id).seen<18000;
@@ -88,7 +89,22 @@ const server=http.createServer(async(req,res)=>{
     if(!user)return reply(401,{error:'Откройте приложение через @trust_music_bot'});
     for(const [id,p] of online)if(now-p.seen>18000)online.delete(id);
     online.set(user.id,{...user,seen:now});
-    if(input.op==='state')return reply(200,snapshot(user,now));
+    if(input.op==='state'){
+      for(const listener of listeners)listener();
+      const send=()=>{
+        const data=snapshot(user,Date.now());
+        if(JSON.stringify(data)===input.since)return false;
+        reply(200,data);
+        return true;
+      };
+      if(send())return;
+      const notify=()=>{if(send())cleanup();};
+      const timer=setTimeout(()=>{cleanup();reply(200,snapshot(user,Date.now()));},7500);
+      const cleanup=()=>{clearTimeout(timer);listeners.delete(notify);};
+      listeners.add(notify);
+      res.once('close',cleanup);
+      return;
+    }
     const next=structuredClone(state);
     for(const [id,i] of Object.entries(next.invites))if(now-i.time>=60000)delete next.invites[id];
     if(input.op==='invite'){
@@ -113,10 +129,16 @@ const server=http.createServer(async(req,res)=>{
     }else if(input.op==='move'){
       const match=Object.hasOwn(next.matches,input.id)&&next.matches[input.id];
       const p=match?match.players.findIndex(x=>x.id===user.id):-1;
-      if(p<0||input.rev!==match.rev||!move(match.state,p,input))return reply(409,{error:'Этот ход сейчас недоступен'});
+      const simultaneous=p>=0&&input.rev===match.rev-1&&(
+        (match.state.game==='poker'&&input.action==='draw'||match.state.game==='war'&&input.action==='flip')
+        &&!match.state.ready[p]&&match.state.ready[1-p]
+      );
+      if(p<0||(input.rev!==match.rev&&!simultaneous)||!move(match.state,p,input))
+        return reply(409,{error:'Этот ход сейчас недоступен'});
       match.rev++;
     }else return reply(400,{error:'Неизвестное действие'});
     persist(next);
+    for(const listener of listeners)listener();
     return reply(200,snapshot(user,now));
   }catch(e){
     if(e instanceof SyntaxError||e.message==='Некорректный запрос'||e.message==='Слишком большой запрос')return reply(400,{error:'Некорректный запрос'});
