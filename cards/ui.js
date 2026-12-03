@@ -13,6 +13,8 @@ let game='durak', state, guest=sessionStorage.getItem('trust-cards-guest');
 let selected=new Set(), locked=false, closed=null, solitaire, source;
 let pollController, pollTimer, movingCard=null, defenseCard=null, renderedMove=null;
 let lobbyError='', slot, tableGame, soundOn=true, audioContext;
+let handMatch=null, handPage=0;
+const handPageSize=8;
 const soloModes=new Set(['solitaire','casino','roulette','dice']);
 const rank=c=>c%13;
 const suit=c=>Math.floor(c/13);
@@ -321,6 +323,9 @@ function renderCasino(){
   const amount=el('strong',dollars(slot.balance));
   amount.setAttribute('aria-live','polite');
   account.append(el('span','Демо-баланс'),amount);
+  const cabinet=el('div','','slot-cabinet');
+  const lamp=el('div','','cabinet-lamp');
+  lamp.setAttribute('aria-hidden','true');
   const reels=el('div','','slot-reels');
   reels.setAttribute('aria-label','Барабаны');
   const reelNodes=slot.reels.map((_,i)=>{
@@ -347,7 +352,7 @@ function renderCasino(){
     round.balance-=spinCost;
     playChime('start');
     amount.textContent=dollars(round.balance);
-    spin.disabled=true;
+    spin.disabled=true;lever.disabled=true;
     result.textContent='Барабаны крутятся…';
     reels.classList.add('spinning');
     const next=Array.from({length:3},()=>randomBelow(slotSymbols.length));
@@ -364,13 +369,16 @@ function renderCasino(){
       showReels();
       amount.textContent=dollars(round.balance);
       result.textContent=round.result;
-      spin.disabled=round.balance<spinCost;
+      spin.disabled=round.balance<spinCost;lever.disabled=spin.disabled;
       if(spin.disabled)spin.textContent='Баланс закончился';
     },matchMedia('(prefers-reduced-motion: reduce)').matches?0:500);
   },'spin-button',slot.busy||slot.balance<spinCost);
+  const lever=button('',()=>spin.click(),'slot-lever',spin.disabled);
+  lever.setAttribute('aria-label','Потянуть рычаг');
+  cabinet.append(lamp,reels,lever);
   const paytable=el('details','','slot-paytable');
   paytable.append(el('summary','Выплаты'),el('p','Пара — $35. Три масти одного вида — $200. Три BAR — $300. Три семёрки — $500.'));
-  machine.append(title,soundButton(),account,reels,spin,result,paytable,el('p','Виртуальные доллары для игры. При новом входе во вкладку баланс снова $1 000.','slot-note'));
+  machine.append(title,soundButton(),account,cabinet,spin,result,paytable,el('p','Виртуальные доллары для игры. При новом входе во вкладку баланс снова $1 000.','slot-note'));
 }
 function renderLobby(){
   const panel=el('div','','panel');
@@ -403,7 +411,12 @@ function renderLobby(){
   if(state.match&&!state.match.done)panel.append(button('Вернуться к партии',()=>{game=state.match.game;render();}));
 }
 function renderMatch(m){
-  const panel=el('div','','felt match-felt'), table=el('div','','cards'), hand=el('div','','cards'), actions=el('div','','row actions');
+  const panel=el('div','','felt match-felt'), table=el('div','','cards'), hand=el('div','','hand'), actions=el('div','','row actions');
+  if(handMatch!==m.id){handMatch=m.id;handPage=0;}
+  const cards=m.game==='durak'?[...m.hand].sort((a,b)=>suit(a)-suit(b)||rank(a)-rank(b)):m.hand;
+  const pageCount=Math.max(1,Math.ceil(cards.length/handPageSize));
+  handPage=Math.min(handPage,pageCount-1);
+  const visibleCards=cards.slice(handPage*handPageSize,(handPage+1)*handPageSize);
   root.append(panel);
   panel.append(el('h2',modes[m.game]+' · '+m.opponent),
     el('p',m.done?(m.winner===null?'Ничья':m.winner?'Вы выиграли':'Соперник выиграл'):'Карт у соперника: '+m.otherCount));
@@ -449,7 +462,7 @@ function renderMatch(m){
       table.append(wrap);
     });
     if(animate)movingCard=null;
-    for(const c of m.hand){
+    for(const c of visibleCards){
       const playable=!m.done&&Boolean(legal[c]?.length);
       const item=card(c,playable?()=>play(c):null,defenseCard===c);
       if(playable)dragCard(item,target=>{
@@ -475,7 +488,7 @@ function renderMatch(m){
       table.dataset.exchange='1';
       table.append(el('span',selected.size?'На обмен: '+selected.size:'Перетащите до трёх карт для обмена','table-hint'));
     }
-    for(const c of m.hand){
+    for(const c of visibleCards){
       const playable=!m.done&&!m.ready;
       const item=card(c,playable?()=>toggle(c):null,selected.has(c));
       if(playable)dragCard(item,target=>{
@@ -493,7 +506,20 @@ function renderMatch(m){
     if(!m.done)actions.append(button(m.ready?'Ждём соперника':'Открыть карту',()=>send(m,'flip'),'',m.ready));
   }
   if(table.childNodes.length)panel.append(table);
-  if(hand.childNodes.length){hand.classList.add('hand');panel.append(el('p','Ваши карты'),hand);}
+  if(hand.childNodes.length){
+    const tools=el('div','','hand-tools');
+    tools.append(el('span','Ваши карты · '+cards.length));
+    if(pageCount>1){
+      const pagination=el('div','','hand-pages');
+      const prev=button('‹',()=>{handPage--;render();},'',handPage===0);
+      const next=button('›',()=>{handPage++;render();},'',handPage===pageCount-1);
+      prev.setAttribute('aria-label','Предыдущие карты');
+      next.setAttribute('aria-label','Следующие карты');
+      pagination.append(prev,el('span',(handPage+1)+' / '+pageCount),next);
+      tools.append(pagination);
+    }
+    panel.append(tools,hand);
+  }
   actions.append(m.done?button('В лобби',()=>{closed=m.id;render();}):button('Сдаться',()=>{
     if(confirm('Завершить партию и засчитать поражение?'))send(m,'resign');
   }));
