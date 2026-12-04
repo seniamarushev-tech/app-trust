@@ -36,6 +36,7 @@ const assets=new Map([
   ['/coop/',['../coop/index.html','text/html']],
   ['/coop/ui.js',['../coop/ui.js','text/javascript']],
   ['/coop/style.css',['../coop/style.css','text/css']],
+  ['/coop/noir.webp',['../coop/noir.webp','image/webp']],
   ['/cards/config.js',['config.js','text/javascript']],
   ['/cards/classic-deck.svg',['classic-deck.svg','image/svg+xml']],
   ['/cards/ui.js',['ui.js','text/javascript']],['/cards/style.css',['style.css','text/css']]
@@ -76,7 +77,7 @@ const server=http.createServer(async(req,res)=>{
     if(path==='/cards'){res.writeHead(308,{Location:'/cards/'});return res.end();}
     if(req.method==='GET'&&assets.has(path)){
       const [name,type]=assets.get(path);
-      res.writeHead(200,{'Content-Type':type+'; charset=utf-8','X-Content-Type-Options':'nosniff'});
+      res.writeHead(200,{'Content-Type':type+(type.startsWith('image/')?'':'; charset=utf-8'),'X-Content-Type-Options':'nosniff'});
       return res.end(readFileSync(new URL('./'+name,import.meta.url)));
     }
     if(req.method!=='POST'||path!=='/cards/api'&&!coop)return reply(404,{error:'Страница отсутствует'});

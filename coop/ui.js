@@ -45,7 +45,7 @@ async function action(op,extra){
   finally{if(version===generation){busy=false;schedule();}}
 }
 function render(){
-  $('lobby').hidden=Boolean(room);$('room').hidden=!room;
+  $('lobby').hidden=Boolean(room);$('room').hidden=!room;$('controls').hidden=!room;
   if(!room)return;
   $('room-code').textContent='Комната '+room.code;
   $('level').textContent=room.done?'Все уровни пройдены':'Уровень '+(room.level+1)+' / '+room.total;

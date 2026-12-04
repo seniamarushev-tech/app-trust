@@ -4,16 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Два сигнала · Trust Music</title>
-<link rel="stylesheet" href="./style.css?v=1">
+<link rel="stylesheet" href="./style.css?v=noir-1">
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script type="module" src="./ui.js?v=1"></script>
+<script type="module" src="./ui.js?v=noir-1"></script>
 </head>
 <body>
 <header><a href="../">← Trust Music</a></header>
 <main>
-<h1>Два сигнала</h1>
-<p>Кооперативная игра для двоих</p>
-<p id="status" role="status"></p>
+<section class="editorial" aria-labelledby="game-title">
+  <h1 id="game-title">Два<br> сигнала<span>.</span></h1>
+  <p>Кооперативная игра для двоих</p>
+  <div class="film-still" aria-hidden="true"></div>
+</section>
+<div class="handset">
+  <div class="earpiece" aria-hidden="true"></div>
+  <div class="screen">
+    <div class="screen-bar"><span>ДВА СИГНАЛА</span><span class="reception" aria-hidden="true"><i></i><b></b></span></div>
+    <p id="status" role="status"></p>
 <section id="lobby" class="panel">
   <button id="create">Создать комнату</button>
   <form id="join">
@@ -29,13 +36,15 @@
   <p id="players"></p>
   <div id="board" aria-label="Игровое поле"></div>
   <p id="guide"></p>
-  <nav id="controls" aria-label="Управление">
+</section>
+</div>
+  <nav id="controls" aria-label="Управление" hidden>
     <button data-dir="up" aria-label="Вверх">↑</button>
     <button data-dir="left" aria-label="Влево">←</button>
     <button data-dir="down" aria-label="Вниз">↓</button>
     <button data-dir="right" aria-label="Вправо">→</button>
   </nav>
-</section>
+</div>
 </main>
 </body>
 </html>
