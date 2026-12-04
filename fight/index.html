@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#141918">
+<title>Последний раунд · Trust Music</title>
+<link rel="stylesheet" href="./fight.css?v=1">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script type="module" src="./ui.js?v=1"></script>
+</head>
+<body>
+<header><a href="../">← Trust Music</a><strong>Последний раунд</strong><button id="sound" type="button" aria-pressed="true" aria-label="Звук включён">♫</button></header>
+<main>
+<section class="stage" aria-label="Бойцовская арена">
+  <canvas id="arena" width="960" height="480" aria-hidden="true"></canvas>
+  <div class="hud">
+    <div class="fighter-info"><b>МАРС</b><span id="wins-a"></span><meter id="hp-a" min="0" max="100" value="100" aria-label="Здоровье Марса"></meter><meter class="energy" id="en-a" min="0" max="100" value="100" aria-label="Выносливость Марса"></meter></div>
+    <div class="clock"><output id="time">60</output><small id="round">РАУНД 1</small></div>
+    <div class="fighter-info rival"><b>ГРЕЙ</b><span id="wins-b"></span><meter id="hp-b" min="0" max="100" value="100" aria-label="Здоровье Грея"></meter><meter class="energy" id="en-b" min="0" max="100" value="100" aria-label="Выносливость Грея"></meter></div>
+  </div>
+  <div class="overlay" id="overlay">
+    <div id="result" role="status"><h1 id="headline">Последний раунд</h1><p id="subtitle">Марс против Грея · бой с ИИ до двух побед</p></div>
+    <label id="difficulty-label">Сложность <select id="difficulty"><option value="0">Тренировка</option><option value="1" selected>Обычная</option><option value="2">Высокая</option></select></label>
+    <button id="start" type="button">Против компьютера</button>
+    <button id="online" type="button">Онлайн с другом</button>
+    <div id="net-panel" hidden>
+      <button id="net-create" type="button">Создать комнату</button>
+      <label for="net-code" class="sr-only">Код комнаты</label><input id="net-code" maxlength="6" placeholder="Код комнаты" autocapitalize="characters">
+      <button id="net-join" type="button">Войти</button>
+      <button id="net-share" type="button" hidden>Поделиться кодом</button>
+      <p id="net-status" role="status"></p>
+    </div>
+    <small>На телефоне удобнее играть горизонтально.</small>
+  </div>
+  <div class="controls">
+    <div class="movement" aria-label="Движение"><button type="button" data-hold="left" aria-label="Влево">←</button><button type="button" data-hold="right" aria-label="Вправо">→</button></div>
+    <div class="combat" aria-label="Боевые действия">
+      <button type="button" data-act="jab">Лёгкий</button>
+      <button type="button" data-act="cross">Сильный</button>
+      <button type="button" data-act="kick">Ногой</button>
+      <button type="button" data-hold="guard">Блок</button>
+      <button type="button" data-act="dodge">Уклон</button>
+    </div>
+  </div>
+</section>
+<div class="settings">
+  <button id="tilt" type="button" aria-pressed="false">Управление наклоном</button>
+  <button id="calibrate" type="button" hidden>Калибровать</button>
+  <button id="net-leave" type="button" hidden>Выйти из комнаты</button>
+  <button id="full" type="button">На весь экран</button>
+  <span id="motion-status" role="status"></span>
+</div>
+<details><summary>Как играть</summary><p>Держи дистанцию, чередуй удары с блоком и уклоном. Выносливость восстанавливается, пока ты не атакуешь и не держишь блок. Раунд заканчивается нокаутом или по таймеру.</p><p>Клавиатура: ← →, A / S / D — удары, F — блок, пробел — уклон.</p></details>
+</main>
+</body>
+</html>
