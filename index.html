@@ -9,14 +9,17 @@
   <script src="https://unpkg.com/@tonconnect/ui@latest/dist/tonconnect-ui.min.js"></script>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
-    .trust-cards-link { margin: 16px 0; display: flex; flex-wrap: wrap; gap: 8px; }
+    .trust-cards-link { margin: 0 0 22px; display: flex; flex-wrap: wrap; gap: 8px; }
     .trust-cards-link a { display: inline-block; padding: 10px 16px; border: 1px solid #00f5ff; border-radius: 6px; color: #00f5ff; text-decoration: none; }
+    .trust-cards-link .coop-entry { background: #00f5ff; color: #141414; font-weight: 800; }
     .trust-cards-link a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
   </style>
 </head>
 <body>
 
 <div class="container">
+
+  <nav class="trust-cards-link" aria-label="Игры"><a href="./cards/">♠ Карты</a><a class="coop-entry" href="./coop/">▦ Игра вдвоём</a></nav>
 
   <header class="header">
     <h1>Machinization of Music</h1>
@@ -25,8 +28,6 @@
 
   <button id="connectWalletBtn">🔌 Connect TON Wallet</button>
   <p id="walletStatus">Wallet not connected</p>
-
-  <nav class="trust-cards-link" aria-label="Игры"><a href="./cards/">♠ Карты</a><a href="./coop/">▦ Игра вдвоём</a></nav>
 
   <hr>
 
