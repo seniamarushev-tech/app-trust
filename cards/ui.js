@@ -11,6 +11,27 @@ const root=document.querySelector('#content');
 const notice=document.querySelector('#notice');
 let game='durak', state, guest=sessionStorage.getItem('trust-cards-guest');
 let selected=new Set(), locked=false, closed=null, solitaire, source;
+const storageScope=tg?.initDataUnsafe?.user?.id||'browser';
+function readSaved(name){
+  try{return JSON.parse(localStorage.getItem('trust-cards:'+storageScope+':'+name));}
+  catch{return null;}
+}
+function writeSaved(name,value){
+  try{localStorage.setItem('trust-cards:'+storageScope+':'+name,JSON.stringify(value));}
+  catch{}
+}
+function loadSolitaire(){
+  const saved=readSaved('solitaire-v1');
+  if(!saved||!Array.isArray(saved.stock)||!Array.isArray(saved.waste)||
+    !Array.isArray(saved.homes)||saved.homes.length!==4||!saved.homes.every(Array.isArray)||
+    !Array.isArray(saved.columns)||saved.columns.length!==7||!saved.columns.every(Array.isArray))return;
+  const tableau=saved.columns.flat();
+  if(tableau.some(card=>!card||typeof card.up!=='boolean'))return;
+  const cards=[...saved.stock,...saved.waste,...saved.homes.flat(),...tableau.map(card=>card.c)];
+  if(cards.length===52&&new Set(cards).size===52&&cards.every(card=>Number.isInteger(card)&&card>=0&&card<52))return saved;
+}
+solitaire=loadSolitaire();
+if(readSaved('last-mode')==='solitaire'&&solitaire)game='solitaire';
 let pollController, pollTimer, movingCard=null, defenseCard=null, renderedMove=null;
 let lobbyError='', slot, tableGame, soundOn=true, audioContext;
 let handMatch=null, handPage=0;
@@ -136,8 +157,8 @@ async function request(op,options={}){
       state=result;
       if(state.match?.rev!==previousRev)defenseCard=null;
       document.querySelector('#profile').textContent=state.me.name;
-      if(state.match&&!state.match.done&&state.match.id!==previous){
-        game=state.match.game;selected.clear();closed=null;
+      if(state.match&&!state.match.done&&state.match.id!==previous&&!(previous===undefined&&game==='solitaire')){
+        game=state.match.game;writeSaved('last-mode',game);selected.clear();closed=null;
       }
       if(changed&&!soloModes.has(game))render();
     }
@@ -165,7 +186,7 @@ function render(){
       if(game===id)return;
       if(id==='casino')slot={balance:1000,reels:[0,1,2],busy:false,result:''};
       if(id==='roulette'||id==='dice')tableGame={balance:1000,bet:null,busy:false,result:'',roll:null,angle:0};
-      game=id;notice.textContent='';render();
+      game=id;writeSaved('last-mode',game);notice.textContent='';render();
     });
     item.setAttribute('aria-pressed',String(game===id));
     return item;
@@ -532,6 +553,7 @@ function deal(){
   }
   solitaire={stock,waste:[],homes:[[],[],[],[]],columns:Array.from({length:7},(_,i)=>
     Array.from({length:i+1},(_,j)=>({c:stock.pop(),up:j===i})))};
+  writeSaved('solitaire-v1',solitaire);
   source=null;
 }
 function soloCards(from){
@@ -564,7 +586,7 @@ function soloMove(type,index){
     column.splice(source.index);
     if(column.length)column.at(-1).up=true;
   }
-  source=null;render();return true;
+  source=null;writeSaved('solitaire-v1',solitaire);render();return true;
 }
 function renderSolo(){
   if(!solitaire)deal();
@@ -608,7 +630,7 @@ function renderSolo(){
   }
   top.append(button(s.stock.length?'Колода · '+s.stock.length:'Перевернуть',()=>{
     if(s.stock.length)s.waste.push(s.stock.pop());else s.stock=s.waste.splice(0).reverse();
-    source=null;render();
+    writeSaved('solitaire-v1',solitaire);source=null;render();
   },'',!s.stock.length&&!s.waste.length));
   const wasteSlot=el('div','','solo-waste');
   if(s.waste.length){
