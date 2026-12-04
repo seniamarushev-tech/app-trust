@@ -2,6 +2,7 @@ import http from 'node:http';
 import {createHmac,randomUUID,timingSafeEqual} from 'node:crypto';
 import {readFileSync,writeFileSync,renameSync} from 'node:fs';
 import {start,move,view} from './games.mjs';
+import {handleCoop} from './coop.mjs';
 
 const token=process.env.BOT_TOKEN;
 const demo=process.env.CARDS_DEMO==='1';
@@ -32,6 +33,9 @@ function persist(next){
 }
 const assets=new Map([
   ['/cards/',['index.html','text/html']],
+  ['/coop/',['../coop/index.html','text/html']],
+  ['/coop/ui.js',['../coop/ui.js','text/javascript']],
+  ['/coop/style.css',['../coop/style.css','text/css']],
   ['/cards/config.js',['config.js','text/javascript']],
   ['/cards/classic-deck.svg',['classic-deck.svg','image/svg+xml']],
   ['/cards/ui.js',['ui.js','text/javascript']],['/cards/style.css',['style.css','text/css']]
@@ -60,7 +64,8 @@ const server=http.createServer(async(req,res)=>{
   try{
     const path=new URL(req.url,'http://localhost').pathname;
     if(req.method==='GET'&&path==='/health')return reply(200,{ok:true,release:process.env.RENDER_GIT_COMMIT});
-    if(path==='/cards/api'&&req.headers.origin===frontendOrigin){
+    const coop=path==='/coop/api';
+    if((coop||path==='/cards/api')&&req.headers.origin===frontendOrigin){
       res.setHeader('Access-Control-Allow-Origin',frontendOrigin);
       res.setHeader('Vary','Origin');
       if(req.method==='OPTIONS'){
@@ -74,7 +79,7 @@ const server=http.createServer(async(req,res)=>{
       res.writeHead(200,{'Content-Type':type+'; charset=utf-8','X-Content-Type-Options':'nosniff'});
       return res.end(readFileSync(new URL('./'+name,import.meta.url)));
     }
-    if(req.method!=='POST'||path!=='/cards/api')return reply(404,{error:'Страница отсутствует'});
+    if(req.method!=='POST'||path!=='/cards/api'&&!coop)return reply(404,{error:'Страница отсутствует'});
     const input=await body(req);
     const now=Date.now();
     let user=verify(input.init);
@@ -87,6 +92,7 @@ const server=http.createServer(async(req,res)=>{
       user=guests.get(input.guest);
     }
     if(!user)return reply(401,{error:'Откройте приложение через @trust_music_bot'});
+    if(coop){const [status,data]=handleCoop(state,user,input,now,persist);return reply(status,data);}
     for(const [id,p] of online)if(now-p.seen>18000)online.delete(id);
     online.set(user.id,{...user,seen:now});
     if(input.op==='state'){

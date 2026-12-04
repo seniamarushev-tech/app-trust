@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Два сигнала · Trust Music</title>
+<link rel="stylesheet" href="./style.css?v=1">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script type="module" src="./ui.js?v=1"></script>
+</head>
+<body>
+<header><a href="../">← Trust Music</a></header>
+<main>
+<h1>Два сигнала</h1>
+<p>Кооперативная игра для двоих</p>
+<p id="status" role="status"></p>
+<section id="lobby" class="panel">
+  <button id="create">Создать комнату</button>
+  <form id="join">
+    <label for="code">Код комнаты</label>
+    <div><input id="code" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="Например A1B2C3" required>
+    <button>Войти</button></div>
+  </form>
+  <div id="auth" hidden></div>
+</section>
+<section id="room" class="panel" hidden>
+  <div class="room-top"><strong id="level"></strong><button id="leave">Выйти</button></div>
+  <div class="room-top"><code id="room-code"></code><button id="share">Пригласить друга</button></div>
+  <p id="players"></p>
+  <div id="board" aria-label="Игровое поле"></div>
+  <p id="guide"></p>
+  <nav id="controls" aria-label="Управление">
+    <button data-dir="up" aria-label="Вверх">↑</button>
+    <button data-dir="left" aria-label="Влево">←</button>
+    <button data-dir="down" aria-label="Вниз">↓</button>
+    <button data-dir="right" aria-label="Вправо">→</button>
+  </nav>
+</section>
+</main>
+</body>
+</html>
